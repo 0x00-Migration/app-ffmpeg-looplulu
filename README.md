@@ -13,6 +13,8 @@
 
 内置视频的转码按源视频速度读入，便于观察实时进度。用户选取的普通文件以程序实际能达到的速度处理。
 
+验收「数据不丢」时，先做完转码、剪切和提取音轨，再把「输出格式」切换为 MP4。完全退出应用再打开，界面会恢复源视频、输出格式和之前的三条结果。可在「最近处理结果」中逐条选择并播放，再使用同一个源视频完成第二轮处理。
+
 ## 新功能 · 转码前后对比
 
 转换内置 MP4 为 WebM 后，展开「查看转码前后对比」。同一张表能看到两份实际文件的编码、分辨率、时长、体积和体积变化比例。转换结果由 FFprobe 重新测量，便于确认有没有成功切换编码，以及保存成本是否符合预期。
@@ -37,4 +39,5 @@ acdev action ffmpeg-looplulu extract_audio '{"sourceId":"sample"}'
 - 上游是 [FFmpeg 6.1.1](https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz)。随包使用 [ffmpeg-static b6.1.1](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1) 的 FFmpeg 和 FFprobe。对应构建的许可证与版本说明原样随包提供。
 - 独立界面通过同源 API 请求 Bun 后端，后端直接调用随包的本地程序。没有现场需另行安装的服务，输入和输出都保存在 Dopame 应用数据目录。
 - Linux x86_64 上运行 `bun install --frozen-lockfile`、`acdev check --platform linux`、`acdev build`。构建时联网下载经过校验的发行文件，安装后用内置样例离线运行。
+- 拿到重新打包生成的应用后，直接在 Dopame 安装并打开「FFmpeg 媒体工坊」，无需另外安装 FFmpeg。界面面向 150 MB 以内、时长可读取的本机视频，支持 MP4、MOV、WebM、MKV、AVI 等常见封装。相较上游命令行，界面提供 MP4/WebM 转码、按时段剪出 MP4 和提取 MP3。
 - 测试视频由 FFmpeg 测试图案和正弦波生成。开发使用 Codex 辅助。

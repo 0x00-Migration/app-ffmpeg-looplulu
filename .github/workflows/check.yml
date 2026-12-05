@@ -35,7 +35,9 @@ jobs:
       - name: Verify the packaged media workflow
         env:
           ACDE_APP_DATA: ${{ runner.temp }}/ffmpeg-acceptance
-        run: bun e2e/smoke.mjs
+        run: |
+          bun e2e/smoke.mjs
+          bun e2e/smoke.mjs reopen
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ github.sha }}

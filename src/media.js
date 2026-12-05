@@ -1,4 +1,5 @@
-import { createWriteStream, existsSync } from 'node:fs'
+import { Database } from 'bun:sqlite'
+import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
@@ -21,6 +22,31 @@ export const maxBytes = 150 * 1024 * 1024
 export const outputTypes = { mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg' }
 const mediaFormats = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm,avi,mpegts,mpeg,flv,ogg']
 let latestJob
+let workspaceDb
+
+function getWorkspaceDb() {
+  if (workspaceDb) return workspaceDb
+  mkdirSync(data, { recursive: true })
+  workspaceDb = new Database(join(data, 'workspace.sqlite'))
+  workspaceDb.exec('PRAGMA busy_timeout = 3000')
+  workspaceDb.exec('CREATE TABLE IF NOT EXISTS workspace (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+  return workspaceDb
+}
+
+export function remember(key, value) {
+  getWorkspaceDb().query('INSERT OR REPLACE INTO workspace (key, value) VALUES (?, ?)').run(key, JSON.stringify(value))
+}
+
+export function workspace() {
+  const state = { source: null, format: 'webm', results: [] }
+  for (const { key, value } of getWorkspaceDb().query('SELECT key, value FROM workspace ORDER BY rowid DESC').all()) {
+    const decoded = JSON.parse(value)
+    if (key === 'source') state.source = decoded
+    else if (key === 'format') state.format = decoded
+    else state.results.push(decoded)
+  }
+  return state
+}
 
 export function sourcePath(id) {
   if (id === 'sample') return sample
@@ -119,7 +145,9 @@ async function encode(job, request, input) {
       throw new Error('处理失败，请试试较小的视频。')
     }
     const result = audio ? null : await probe(file.name)
-    Object.assign(job, { state: 'done', percent: 100, bytes: file.size, input, result })
+    const completed = { ...job, state: 'done', percent: 100, bytes: file.size, input, result, mode: request.mode }
+    remember(job.id, completed)
+    Object.assign(job, completed)
   } catch (error) {
     await rm(file.name, { force: true }).catch(() => {})
     Object.assign(job, { state: 'error', error: error.message })

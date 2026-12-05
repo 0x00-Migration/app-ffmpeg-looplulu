@@ -16,8 +16,11 @@ const play = byId('play')
 const save = byId('save')
 const comparison = byId('comparison')
 const rows = byId('comparison-rows')
+const results = byId('results')
+const formatSelect = byId('format')
 let source
 let player
+let savedResults = []
 let busy = false
 
 async function request(path, options) {
@@ -62,7 +65,8 @@ sample.addEventListener('click', () => {
 file.addEventListener('change', () => {
   const selected = file.files?.[0]
   if (!selected) return
-  void selectSource(() => request('/api/source', { method: 'POST', body: selected }), selected.name)
+  const path = '/api/source?name=' + encodeURIComponent(selected.name)
+  void selectSource(() => request(path, { method: 'POST', body: selected }), selected.name)
 })
 
 const sizeLabel = (bytes) => (bytes / 1024).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + ' KB'
@@ -94,6 +98,7 @@ function showComparison(input, result) {
 
 function showOutput(job, mode) {
   const path = '/api/output/' + job.id + '/' + job.ext
+  player?.pause()
   player = job.ext === 'mp3' ? audio : video
   player.src = path
   video.hidden = player !== video
@@ -105,6 +110,50 @@ function showOutput(job, mode) {
   if (mode === 'convert') showComparison(job.input, job.result)
   preview.hidden = false
 }
+
+function showResults(items) {
+  savedResults = items
+  const labels = { convert: '转码', trim: '剪切', audio: '提取音轨' }
+  results.replaceChildren(...items.map((job, index) =>
+    new Option(items.length - index + ' · ' + labels[job.mode] + ' · ' + job.ext.toUpperCase(), job.id)))
+  byId('saved-results').hidden = items.length === 0
+}
+
+results.addEventListener('change', () => {
+  const job = savedResults.find(({ id }) => id === results.value)
+  if (job) showOutput(job, job.mode)
+})
+
+async function restoreWorkspace() {
+  try {
+    const state = await request('/api/workspace')
+    formatSelect.value = state.format
+    if (state.source) displaySource(state.source, state.source.label)
+    showResults(state.results)
+    const job = state.results[0]
+    if (job) {
+      byId('result-panel').hidden = false
+      progress.value = 100
+      jobStatus.textContent = '上次结果已恢复。'
+      showOutput(job, job.mode)
+    }
+  } catch (error) {
+    sourceStatus.textContent = error.message
+  } finally {
+    file.disabled = sample.disabled = false
+  }
+}
+
+formatSelect.addEventListener('change', async () => {
+  try {
+    await request('/api/format', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: formatSelect.value }),
+    })
+  } catch (error) {
+    sourceStatus.textContent = '无法保存输出格式。' + error.message
+  }
+})
 
 async function saveOutput() {
   const target = await window.showSaveFilePicker({ suggestedName: save.download })
@@ -141,7 +190,7 @@ for (const media of [audio, video]) {
 async function processMedia(input, call) {
   if (busy) throw new Error('请等待当前任务完成。')
   busy = true
-  const controls = [...operations.querySelectorAll('button, input, select'), file, sample]
+  const controls = [...operations.querySelectorAll('button, input, select'), file, sample, results]
   for (const control of controls) control.disabled = true
   byId('result-panel').hidden = false
   preview.hidden = true
@@ -159,6 +208,7 @@ async function processMedia(input, call) {
       progress.value = job.percent
       if (job.state === 'done') {
         jobStatus.textContent = '处理完成 · ' + job.ext.toUpperCase() + ' · ' + sizeLabel(job.bytes)
+        showResults([job, ...savedResults])
         showOutput(job, input.mode)
         return { id, format: job.ext, bytes: job.bytes }
       }
@@ -183,7 +233,7 @@ function fromForm(form, argumentsForRun) {
   })
 }
 
-fromForm('convert-form', () => ({ mode: 'convert', format: byId('format').value }))
+fromForm('convert-form', () => ({ mode: 'convert', format: formatSelect.value }))
 fromForm('trim-form', () => ({ mode: 'trim', start: start.valueAsNumber, end: end.valueAsNumber }))
 extract.addEventListener('click', () => {
   if (source) void processMedia({ sourceId: source.id, mode: 'audio' }).catch(() => {})
@@ -219,3 +269,4 @@ void import(/* @vite-ignore */ actionsModule).then(({ actions }) => {
   actions.handle('extract_audio', handle((args, call) =>
     processMedia({ sourceId: sourceId(args), mode: 'audio' }, call)))
 }, () => {})
+void restoreWorkspace()

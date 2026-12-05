@@ -17,9 +17,9 @@
       <div class="source-row">
         <div>
           <label for="source-file">选择本机视频</label>
-          <input id="source-file" type="file" accept="video/*,.mkv,.ts,.flv">
+          <input id="source-file" type="file" accept="video/*,.mkv,.ts,.flv" disabled>
         </div>
-        <button type="button" id="sample">使用内置视频</button>
+        <button type="button" id="sample" disabled>使用内置视频</button>
       </div>
       <p id="source-status" role="status"></p>
       <dl id="source-info" hidden>
@@ -57,6 +57,10 @@
       <h2 id="result-heading">处理结果</h2>
       <progress id="progress" max="100" value="0" aria-label="处理进度"></progress>
       <p id="job-status" role="status"></p>
+      <div id="saved-results" hidden>
+        <label for="results">最近处理结果</label>
+        <select id="results"></select>
+      </div>
       <div id="preview" hidden>
         <video id="video" playsinline preload="metadata" aria-label="处理结果视频" hidden></video>
         <audio id="audio" preload="metadata" hidden></audio>

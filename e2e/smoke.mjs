@@ -14,9 +14,29 @@ async function json(path, options) {
   return response.json()
 }
 
-const fixture = await json('/api/inspect')
-const input = await json('/api/source', { method: 'POST', body: Bun.file(sample) })
-assert.deepEqual({ ...input, id: 'sample' }, fixture)
+const reopen = process.argv[2] === 'reopen'
+const workspace = await json('/api/workspace')
+let input
+if (reopen) {
+  assert.equal(workspace.format, 'mp4')
+  assert.equal(workspace.source.label, '验收样例.mp4')
+  assert.equal(workspace.results.length, 3)
+  for (const { id, ext } of workspace.results) {
+    const previous = await request('/api/output/' + id + '/' + ext)
+    assert.equal(previous.status, 200)
+    assert.ok((await previous.arrayBuffer()).byteLength > 0)
+  }
+  input = await json('/api/inspect?id=' + workspace.source.id)
+  console.log('The source, format setting and all three outputs survived a backend restart.')
+} else {
+  assert.equal(workspace.format, 'webm')
+  input = await json('/api/source?name=' + encodeURIComponent('验收样例.mp4'), { method: 'POST', body: Bun.file(sample) })
+  assert.equal(input.videoCodec, 'h264')
+  await json('/api/format', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"format":"mp4"}',
+  })
+}
+const fixture = input
 assert.ok(fixture.duration > 3 && fixture.width > 0 && fixture.videoCodec)
 
 for (const operation of [
@@ -68,3 +88,4 @@ for (const operation of [
   }
   console.log(operation.mode, ext, bytes.byteLength, [...progress])
 }
+assert.equal((await json('/api/workspace')).results.length, reopen ? 6 : 3)

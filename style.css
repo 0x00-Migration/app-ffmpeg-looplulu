@@ -43,3 +43,4 @@ details { margin-top: 16px; }
 table { border-collapse: collapse; text-align: left; width: 100%; margin-top: 8px; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
 #preview .source-row { margin: 10px 0; }
+#saved-results { margin-top: 10px; }
