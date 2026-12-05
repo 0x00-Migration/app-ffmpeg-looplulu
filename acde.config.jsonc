@@ -1,27 +1,172 @@
 {
   "$schema": "./acde.config.schema.json",
-  // A window app: a plain web page (index.html), with an optional backend in server.ts. System features come from
-  // acde:* modules (import { fs } from 'acde:fs'), granted by capabilities. For editor types write
-  // /// <reference types="@acde/api/app" /> (the app modules; shell modules are only for desktops and their own apps).
   "type": "app",
-  "id": "my-app",
-  "label": "My App",
-  // icon: a freedesktop icon name (application-x-executable, accessories-calculator …) or an .svg / .png in the project (like "icon.svg"),
-  // copied into the package at build time.
-  "icon": "application-x-executable",
+  "id": "ffmpeg-looplulu",
+  "label": "FFmpeg 媒体工坊",
+  "icon": "video-x-generic",
   "entry": "index.html",
-  // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
-  // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
-  // "fs": { "roots": ["documents"] }
-  // (desktop, documents, downloads, music, pictures, videos).
+  "backend": {
+    "entry": "src/server.js"
+  },
+  "actions": [
+    {
+      "name": "inspect_media",
+      "description": "查看源视频时长、分辨率及音视频编码。可查询正在处理的视频或内置样例。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "description": "已在应用中选取的视频 ID。使用 sample 处理本应用的内置样例"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "源视频 ID"
+          },
+          "duration": {
+            "type": "number",
+            "description": "时长，秒"
+          },
+          "width": {
+            "type": "number",
+            "description": "画面宽度"
+          },
+          "height": {
+            "type": "number",
+            "description": "画面高度"
+          },
+          "videoCodec": {
+            "type": "string",
+            "description": "视频编码"
+          }
+        }
+      }
+    },
+    {
+      "name": "convert_video",
+      "description": "把源视频转成 WebM 或 MP4，显示实时进度并在应用中打开结果。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "description": "已在应用中选取的视频 ID。使用 sample 处理本应用的内置样例"
+          },
+          "format": {
+            "type": "string",
+            "description": "输出容器",
+            "enum": [
+              "webm",
+              "mp4"
+            ]
+          }
+        },
+        "required": [
+          "format"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "任务 ID"
+          },
+          "format": {
+            "type": "string",
+            "description": "结果容器"
+          },
+          "bytes": {
+            "type": "number",
+            "description": "结果文件字节数"
+          }
+        }
+      },
+      "longRunning": true
+    },
+    {
+      "name": "trim_video",
+      "description": "按起止时间精确剪出一段 MP4，可在应用中播放或保存。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "description": "已在应用中选取的视频 ID。使用 sample 处理本应用的内置样例"
+          },
+          "start": {
+            "type": "number",
+            "description": "剪切起点，秒"
+          },
+          "end": {
+            "type": "number",
+            "description": "剪切终点，秒"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "任务 ID"
+          },
+          "format": {
+            "type": "string",
+            "description": "结果容器"
+          },
+          "bytes": {
+            "type": "number",
+            "description": "结果文件字节数"
+          }
+        }
+      },
+      "longRunning": true
+    },
+    {
+      "name": "extract_audio",
+      "description": "把源视频的音轨提取为 MP3，可在应用中播放或保存。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "description": "已在应用中选取的视频 ID。使用 sample 处理本应用的内置样例"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "任务 ID"
+          },
+          "format": {
+            "type": "string",
+            "description": "结果容器"
+          },
+          "bytes": {
+            "type": "number",
+            "description": "结果文件字节数"
+          }
+        }
+      },
+      "longRunning": true
+    }
+  ],
   "capabilities": {},
-  // optional: capabilities the app can run without; they are not imported statically but taken with
-  // await import('acde:<name>'), which rejects where the platform lacks them.
   "optional": [],
-  // services: desktop services the app uses (import 'acde:<name>'); not the name of a system module.
   "services": [],
-  // requests: the private requests the app accepts (another app calls open('my-app', { kind: '<name>' }));
-  // schemes: the URL schemes whose links it opens (lower case, without the colon).
   "requests": [],
   "schemes": []
 }

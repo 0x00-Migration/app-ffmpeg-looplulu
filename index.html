@@ -1,22 +1,80 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="color-scheme" content="light dark" />
-    <title>My App</title>
-    <style>
-      :root { color-scheme: light dark }
-      body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; color: #1f1d26; background: #f6f5fa }
-      h1 { margin: 0 0 8px; font-size: 22px }
-      @media (prefers-color-scheme: dark) {
-        body { color: #e8e6f0; background: #1f1d26 }
-      }
-    </style>
-  </head>
-  <body>
-    <h1>My App</h1>
-    <p data-i18n="intro"></p>
-    <p id="status"></p>
-    <script type="module" src="./src/main.js"></script>
-  </body>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FFmpeg 媒体工坊</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <h1>FFmpeg 媒体工坊</h1>
+      <p>在本机查看、转码和剪切视频。</p>
+    </header>
+    <section aria-labelledby="source-heading">
+      <h2 id="source-heading">源视频</h2>
+      <div class="source-row">
+        <div>
+          <label for="source-file">选择本机视频</label>
+          <input id="source-file" type="file" accept="video/*,.mkv,.ts,.flv">
+        </div>
+        <button type="button" id="sample">使用内置视频</button>
+      </div>
+      <p id="source-status" role="status"></p>
+      <dl id="source-info" hidden>
+        <div><dt>时长</dt><dd id="duration"></dd></div>
+        <div><dt>分辨率</dt><dd id="resolution"></dd></div>
+        <div><dt>视频编码</dt><dd id="video-codec"></dd></div>
+        <div><dt>音频编码</dt><dd id="audio-codec"></dd></div>
+      </dl>
+    </section>
+    <section id="operations" aria-labelledby="operations-heading" hidden>
+      <h2 id="operations-heading">处理方式</h2>
+      <div class="operations">
+        <form id="convert-form">
+          <label for="format">输出格式</label>
+          <select id="format">
+            <option value="webm">WebM</option>
+            <option value="mp4">MP4</option>
+          </select>
+          <button type="submit">转换视频格式</button>
+        </form>
+        <form id="trim-form">
+          <div class="trim-times">
+            <div><label for="start">起点（秒）</label><input id="start" type="number" min="0" step="0.01" value="1" required></div>
+            <div><label for="end">终点（秒）</label><input id="end" type="number" min="0" step="0.01" value="3" required></div>
+          </div>
+          <button type="submit">剪出这一段</button>
+        </form>
+        <div class="audio-operation">
+          <p>提取音轨</p>
+          <button type="button" id="extract">提取 MP3</button>
+        </div>
+      </div>
+    </section>
+    <section id="result-panel" aria-labelledby="result-heading" hidden>
+      <h2 id="result-heading">处理结果</h2>
+      <progress id="progress" max="100" value="0" aria-label="处理进度"></progress>
+      <p id="job-status" role="status"></p>
+      <div id="preview" hidden>
+        <video id="video" playsinline preload="metadata" aria-label="处理结果视频" hidden></video>
+        <audio id="audio" preload="metadata" hidden></audio>
+        <div class="source-row">
+          <button type="button" id="play">播放结果</button>
+          <a id="save" download>保存结果</a>
+        </div>
+        <details id="comparison" hidden>
+          <summary>查看转码前后对比</summary>
+          <table>
+            <thead><tr><th scope="col">属性</th><th scope="col">源视频</th><th scope="col">输出文件</th></tr></thead>
+            <tbody id="comparison-rows"></tbody>
+          </table>
+          <p id="comparison-delta"></p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
 </html>

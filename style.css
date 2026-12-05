@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.55 "Instrument Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #e6edf2;
+  background: #101923;
+  --line: #3c4a57;
+  --surface: #172331;
+  --secondary: #aebdca;
+  --accent: #ffd167;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 32px 20px; }
+main { max-width: 850px; margin: auto; }
+.masthead { padding: 13px 0 16px 18px; border-left: 4px solid var(--accent); margin-bottom: 26px; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); line-height: 1.15; margin: 0 0 .3em; }
+.masthead p, #source-status, #job-status { color: var(--secondary); margin: 0; }
+section { padding: 20px; border: 1px solid var(--line); background: var(--surface); margin-bottom: 14px; border-radius: 8px; }
+h2 { font-size: 1.1rem; margin: 0 0 14px; }
+label, .audio-operation p { display: block; font-size: .9rem; font-weight: 650; margin: 0 0 6px; }
+.source-row { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.source-row > div { min-width: 0; }
+button, input, select { font: inherit; color: inherit; background: #101923; border: 1px solid #647887; border-radius: 5px; padding: 7px 9px; }
+input, select { max-width: 100%; }
+button { cursor: pointer; }
+button[type=submit] { background: var(--accent); border-color: var(--accent); color: #17202a; font-weight: 700; }
+button:disabled { opacity: .55; cursor: default; }
+a, summary { color: var(--accent); }
+summary { cursor: pointer; }
+:focus-visible { outline: 3px solid #7de1ff; outline-offset: 2px; }
+#source-status:not(:empty), #job-status { margin-top: 10px; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin: 15px 0 0; border-top: 1px solid var(--line); padding-top: 12px; }
+dt { color: var(--secondary); font-size: .85rem; }
+dd, output { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; }
+.operations { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); }
+.operations form, .audio-operation { border-top: 1px solid var(--line); padding-top: 10px; }
+.operations button { display: block; margin-top: 10px; }
+.trim-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.trim-times input, progress { width: 100%; }
+progress { accent-color: var(--accent); }
+video { display: block; width: 100%; max-height: 300px; background: #080d14; margin: 12px 0; }
+details { margin-top: 16px; }
+table { border-collapse: collapse; text-align: left; width: 100%; margin-top: 8px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+#preview .source-row { margin: 10px 0; }
