@@ -73,6 +73,7 @@ const sizeLabel = (bytes) => (bytes / 1024).toLocaleString('zh-CN', { maximumFra
 
 function showComparison(input, result) {
   rows.replaceChildren(...[
+    ['文件封装', input.container ?? '—', result.container ?? '—'],
     ['视频编码', input.videoCodec, result.videoCodec],
     ['音频编码', input.audioCodec ?? '无', result.audioCodec ?? '无'],
     ['分辨率', input.width + ' × ' + input.height, result.width + ' × ' + result.height],
@@ -100,8 +101,11 @@ function showOutput(job, mode) {
   const path = '/api/output/' + job.id + '/' + job.ext
   player?.pause()
   player = job.ext === 'mp3' ? audio : video
-  player.src = path
-  video.hidden = player !== video
+  const playable = job.ext !== 'webm' || Boolean(video.canPlayType('video/webm; codecs="vp9,opus"'))
+  video.hidden = player !== video || !playable
+  play.hidden = !playable
+  if (playable) player.src = path
+  else jobStatus.textContent = '已生成 WebM，请保存后用支持 WebM 的播放器打开。'
   play.textContent = '播放结果'
   save.href = path + '?save'
   save.download = 'media.' + job.ext

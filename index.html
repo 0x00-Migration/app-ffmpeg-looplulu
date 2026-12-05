@@ -35,8 +35,9 @@
         <form id="convert-form">
           <label for="format">输出格式</label>
           <select id="format">
-            <option value="webm">WebM</option>
+            <option value="mov">MOV</option>
             <option value="mp4">MP4</option>
+            <option value="webm">WebM</option>
           </select>
           <button type="submit">转换视频格式</button>
         </form>
@@ -62,12 +63,12 @@
         <select id="results"></select>
       </div>
       <div id="preview" hidden>
-        <video id="video" playsinline preload="metadata" aria-label="处理结果视频" hidden></video>
-        <audio id="audio" preload="metadata" hidden></audio>
         <div class="source-row">
           <button type="button" id="play">播放结果</button>
           <a id="save" download>保存结果</a>
         </div>
+        <video id="video" playsinline preload="metadata" aria-label="处理结果视频" hidden></video>
+        <audio id="audio" preload="metadata" hidden></audio>
         <details id="comparison" hidden>
           <summary>查看转码前后对比</summary>
           <table>

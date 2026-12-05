@@ -19,7 +19,7 @@ const sources = join(data, 'sources')
 const outputs = join(data, 'outputs')
 export const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 export const maxBytes = 150 * 1024 * 1024
-export const outputTypes = { mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg' }
+export const outputTypes = { mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg' }
 const mediaFormats = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm,avi,mpegts,mpeg,flv,ogg']
 let latestJob
 let workspaceDb
@@ -38,7 +38,7 @@ export function remember(key, value) {
 }
 
 export function workspace() {
-  const state = { source: null, format: 'webm', results: [] }
+  const state = { source: null, format: 'mov', results: [] }
   for (const { key, value } of getWorkspaceDb().query('SELECT key, value FROM workspace ORDER BY rowid DESC').all()) {
     const decoded = JSON.parse(value)
     if (key === 'source') state.source = decoded
@@ -95,8 +95,12 @@ export async function probe(path) {
     throw new Error('请选择一段有明确时长的视频。')
   }
   const audio = streams.find((stream) => stream.codec_type === 'audio')
+  const container = format.tags?.major_brand?.trim() === 'qt' ? 'MOV'
+    : format.format_name.startsWith('mov,') ? 'MP4'
+    : format.format_name === 'matroska,webm' ? 'Matroska / WebM'
+    : format.format_name.toUpperCase()
   return {
-    duration, width: video.width, height: video.height, videoCodec: video.codec_name,
+    container, duration, width: video.width, height: video.height, videoCodec: video.codec_name,
     videoIndex: video.index, audioCodec: audio?.codec_name ?? null, bytes: Bun.file(path).size,
   }
 }
@@ -105,10 +109,12 @@ export function findJob(id) {
   return latestJob?.id === id ? latestJob : null
 }
 
+const h264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+  '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:a', 'aac', '-movflags', '+faststart']
 const videoArgs = {
   webm: ['-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '6', '-crf', '35', '-b:v', '0', '-c:a', 'libopus'],
-  mp4: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
-    '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:a', 'aac', '-movflags', '+faststart'],
+  mp4: h264,
+  mov: h264,
 }
 
 async function encode(job, request, input) {
@@ -157,7 +163,7 @@ async function encode(job, request, input) {
 export async function startJob(request) {
   if (!['convert', 'trim', 'audio'].includes(request.mode)) throw new Error('请选择处理方式。')
   const ext = request.mode === 'audio' ? 'mp3' : request.mode === 'trim' ? 'mp4' : request.format
-  if (request.mode === 'convert' && !Object.hasOwn(videoArgs, ext)) throw new Error('请选择 MP4 或 WebM。')
+  if (request.mode === 'convert' && !Object.hasOwn(videoArgs, ext)) throw new Error('请选择 MOV、MP4 或 WebM。')
   const input = await probe(sourcePath(request.sourceId))
   if (request.mode === 'audio' && !input.audioCodec) throw new Error('这段视频没有音轨。')
   if (request.mode === 'trim') {

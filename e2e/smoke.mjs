@@ -29,7 +29,7 @@ if (reopen) {
   input = await json('/api/inspect?id=' + workspace.source.id)
   console.log('The source, format setting and all three outputs survived a backend restart.')
 } else {
-  assert.equal(workspace.format, 'webm')
+  assert.equal(workspace.format, 'mov')
   input = await json('/api/source?name=' + encodeURIComponent('验收样例.mp4'), { method: 'POST', body: Bun.file(sample) })
   assert.equal(input.videoCodec, 'h264')
   await json('/api/format', {
@@ -40,7 +40,7 @@ const fixture = input
 assert.ok(fixture.duration > 3 && fixture.width > 0 && fixture.videoCodec)
 
 for (const operation of [
-  { mode: 'convert', format: 'webm', sourceId: 'sample' },
+  { mode: 'convert', format: 'mov', sourceId: 'sample' },
   { mode: 'trim', start: 1, end: 3, sourceId: input.id },
   { mode: 'audio', sourceId: input.id },
 ]) {
@@ -74,8 +74,10 @@ for (const operation of [
   const data = JSON.parse(probe.stdout.toString())
   if (operation.mode === 'convert') {
     assert.ok(progress.size >= 2, 'Expected at least two different intermediate percentages')
-    assert.equal(job.result.videoCodec, 'vp9')
-    assert.ok(data.streams.some((stream) => stream.codec_name === 'vp9'))
+    assert.equal(job.input.container, 'MP4')
+    assert.equal(job.result.container, 'MOV')
+    assert.equal(data.format.tags.major_brand.trim(), 'qt')
+    assert.ok(data.streams.some((stream) => stream.codec_name === 'h264'))
     assert.ok(job.input.bytes > 0 && job.result.bytes === bytes.byteLength)
   }
   if (operation.mode === 'trim') {

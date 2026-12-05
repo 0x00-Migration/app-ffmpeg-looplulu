@@ -52,7 +52,7 @@ export default {
           return Response.json({ error: '需要 JSON 请求。' }, { status: 415 })
         }
         const { format } = await request.json()
-        if (!['webm', 'mp4'].includes(format)) return Response.json({ error: '无效的格式。' }, { status: 400 })
+        if (!['mov', 'webm', 'mp4'].includes(format)) return Response.json({ error: '无效的格式。' }, { status: 400 })
         remember('format', format)
         return Response.json({ format })
       }
