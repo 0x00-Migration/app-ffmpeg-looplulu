@@ -332,8 +332,10 @@ function displayClips(items) {
       previewClip = clip
       clipPreview.hidden = false
       const path = '/api/source-preview?id=' + encodeURIComponent(source.id)
-      if (clipPreview.getAttribute('src') !== path) clipPreview.src = path
-      else if (clipPreview.readyState >= 1) playClip()
+      if (clipPreview.getAttribute('src') !== path) {
+        clipPreview.src = path
+        clipPreview.load()
+      } else if (clipPreview.readyState >= 1) playClip()
     })
     const remove = document.createElement('button')
     remove.type = 'button'
