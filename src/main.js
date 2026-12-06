@@ -2,6 +2,7 @@ import { estimateTarget } from './target.js'
 
 const byId = (id) => document.getElementById(id)
 const file = byId('source-file')
+const pickFile = byId('pick-file')
 const sample = byId('sample')
 const sourceStatus = byId('source-status')
 const sourceInfo = byId('source-info')
@@ -64,14 +65,14 @@ function displaySource(info, label) {
 async function selectSource(load, label) {
   sourceStatus.textContent = '正在读取视频…'
   sourceInfo.hidden = operations.hidden = true
-  file.disabled = sample.disabled = true
+  pickFile.disabled = sample.disabled = true
   try {
     displaySource(await load(), label)
   } catch (error) {
     source = null
     sourceStatus.textContent = error.message
   } finally {
-    file.disabled = sample.disabled = false
+    pickFile.disabled = sample.disabled = false
   }
 }
 
@@ -79,11 +80,28 @@ sample.addEventListener('click', () => {
   file.value = ''
   void selectSource(() => request('/api/inspect?id=sample'), '内置测试视频')
 })
-file.addEventListener('change', () => {
-  const selected = file.files?.[0]
-  if (!selected) return
+function openSelectedFile(selected) {
   const path = '/api/source?name=' + encodeURIComponent(selected.name)
   void selectSource(() => request(path, { method: 'POST', body: selected }), selected.name)
+}
+file.addEventListener('change', () => {
+  if (file.files?.[0]) openSelectedFile(file.files[0])
+  file.value = ''
+})
+pickFile.addEventListener('click', async () => {
+  if (typeof window.showOpenFilePicker !== 'function') {
+    file.click()
+    return
+  }
+  pickFile.disabled = true
+  try {
+    const [handle] = await window.showOpenFilePicker()
+    if (handle) openSelectedFile(await handle.getFile())
+    else pickFile.disabled = false
+  } catch (error) {
+    if (error.name !== 'AbortError') sourceStatus.textContent = '无法打开本机视频。'
+    pickFile.disabled = false
+  }
 })
 
 const sizeLabel = (bytes) => (bytes / 1024).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + ' KB'
@@ -168,7 +186,7 @@ async function restoreWorkspace() {
   } catch (error) {
     sourceStatus.textContent = error.message
   } finally {
-    file.disabled = sample.disabled = false
+    pickFile.disabled = sample.disabled = false
   }
 }
 
@@ -234,7 +252,7 @@ for (const media of [audio, video]) {
 async function processMedia(input, call) {
   if (busy) throw new Error('请等待当前任务完成。')
   busy = true
-  const controls = [...operations.querySelectorAll('button, input, select'), file, sample, results]
+  const controls = [...operations.querySelectorAll('button, input, select'), pickFile, sample, results]
   for (const control of controls) control.disabled = true
   byId('result-panel').hidden = false
   preview.hidden = true

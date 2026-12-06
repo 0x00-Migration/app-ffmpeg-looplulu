@@ -15,10 +15,8 @@
     <section aria-labelledby="source-heading">
       <h2 id="source-heading">源视频</h2>
       <div class="source-row">
-        <div>
-          <label for="source-file">选择本机视频</label>
-          <input id="source-file" type="file" accept="video/*,.mkv,.ts,.flv" disabled>
-        </div>
+        <input id="source-file" type="file" accept="video/*,.mkv,.ts,.flv" hidden>
+        <button type="button" id="pick-file" disabled>选择本机视频</button>
         <button type="button" id="sample" disabled>使用内置视频</button>
       </div>
       <p id="source-status" role="status"></p>
