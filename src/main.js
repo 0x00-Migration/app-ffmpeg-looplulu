@@ -1,3 +1,5 @@
+import { estimateTarget } from './target.js'
+
 const byId = (id) => document.getElementById(id)
 const file = byId('source-file')
 const sample = byId('sample')
@@ -18,10 +20,21 @@ const comparison = byId('comparison')
 const rows = byId('comparison-rows')
 const results = byId('results')
 const formatSelect = byId('format')
+const targetSize = byId('target-size')
+const targetEstimate = byId('target-estimate')
+const targetResult = byId('target-result')
+const clipPanel = byId('clip-panel')
+const clipControls = byId('clip-controls')
+const clipList = byId('clip-list')
+const clipExport = byId('clip-export')
+const clipStatus = byId('clip-status')
+const clipPreview = byId('clip-preview')
 let source
 let player
 let savedResults = []
 let busy = false
+let clips = []
+let previewClip
 
 async function request(path, options) {
   const response = await fetch(path, options)
@@ -42,6 +55,10 @@ function displaySource(info, label) {
   end.value = Math.min(3, Number(end.max))
   sourceInfo.hidden = operations.hidden = false
   extract.disabled = !info.audioCodec
+  updateEstimate()
+  resetClipPreview()
+  displayClips([])
+  if (clipPanel.open) void loadClips(info.id)
 }
 
 async function selectSource(load, label) {
@@ -108,10 +125,17 @@ function showOutput(job, mode) {
   else jobStatus.textContent = '已生成 WebM，请保存后用支持 WebM 的播放器打开。'
   play.textContent = '播放结果'
   save.href = path + '?save'
-  save.download = 'media.' + job.ext
+  const basename = job.clipName?.replace(/[\\/:*?"<>|]/g, '_') || 'media'
+  save.download = basename + '.' + job.ext
   comparison.open = false
   comparison.hidden = true
   if (mode === 'convert') showComparison(job.input, job.result)
+  targetResult.hidden = !job.target
+  if (job.target) {
+    const mb = (bytes) => (bytes / 1_000_000).toFixed(3) + ' MB'
+    const outcome = job.bytes <= job.target.limit ? '已达标' : '超过目标'
+    targetResult.textContent = '目标 ' + mb(job.target.limit) + ' · 实测 ' + mb(job.bytes) + ' · ' + outcome
+  }
   preview.hidden = false
 }
 
@@ -119,7 +143,7 @@ function showResults(items) {
   savedResults = items
   const labels = { convert: '转码', trim: '剪切', audio: '提取音轨' }
   results.replaceChildren(...items.map((job, index) =>
-    new Option(items.length - index + ' · ' + labels[job.mode] + ' · ' + job.ext.toUpperCase(), job.id)))
+    new Option(items.length - index + ' · ' + (job.clipName ?? labels[job.mode]) + ' · ' + job.ext.toUpperCase(), job.id)))
   byId('saved-results').hidden = items.length === 0
 }
 
@@ -148,7 +172,23 @@ async function restoreWorkspace() {
   }
 }
 
+function updateEstimate() {
+  targetSize.disabled = formatSelect.value === 'webm'
+  targetSize.setCustomValidity('')
+  targetEstimate.textContent = targetSize.disabled ? 'WebM 可使用默认质量转码。' : ''
+  if (targetSize.disabled || !source || !targetSize.value) return
+  try {
+    const estimate = estimateTarget(targetSize.valueAsNumber, source.duration, Boolean(source.audioCodec))
+    targetEstimate.textContent = '试算码率 · 画面 ' + estimate.videoKbps + ' kb/s'
+      + (estimate.audioKbps ? ' · 音频 ' + estimate.audioKbps + ' kb/s' : '')
+  } catch (error) {
+    targetSize.setCustomValidity(error.message)
+    targetEstimate.textContent = error.message
+  }
+}
+targetSize.addEventListener('input', updateEstimate)
 formatSelect.addEventListener('change', async () => {
+  updateEstimate()
   try {
     await request('/api/format', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -199,6 +239,7 @@ async function processMedia(input, call) {
   byId('result-panel').hidden = false
   preview.hidden = true
   player?.pause()
+  resetClipPreview()
   progress.value = 0
   jobStatus.textContent = '正在准备…'
   try {
@@ -227,8 +268,126 @@ async function processMedia(input, call) {
     busy = false
     for (const control of controls) control.disabled = false
     extract.disabled = !source?.audioCodec
+    updateEstimate()
   }
 }
+
+function clipEndpoint(id) {
+  return '/api/clips?id=' + encodeURIComponent(id)
+}
+
+function resetClipPreview() {
+  previewClip = undefined
+  clipPreview.pause()
+  clipPreview.removeAttribute('src')
+  clipPreview.load()
+  clipPreview.hidden = true
+}
+
+function playClip() {
+  if (!previewClip) return
+  clipPreview.currentTime = previewClip.start
+  void clipPreview.play().catch(() => {
+    if (previewClip) clipStatus.textContent = '当前播放器无法预览源视频，可以批量导出 MP4 后播放。'
+  })
+}
+
+clipPreview.addEventListener('loadedmetadata', playClip)
+clipPreview.addEventListener('timeupdate', () => {
+  if (previewClip && clipPreview.currentTime >= previewClip.end) clipPreview.pause()
+})
+clipPreview.addEventListener('error', () => {
+  if (previewClip) clipStatus.textContent = '当前播放器无法预览源视频，可以批量导出 MP4 后播放。'
+})
+
+function displayClips(items) {
+  clips = items
+  clipExport.disabled = clips.length === 0
+  clipList.replaceChildren(...items.map((clip) => {
+    const row = document.createElement('li')
+    row.textContent = clip.name + ' · ' + clip.start + '–' + clip.end + ' 秒'
+    const previewButton = document.createElement('button')
+    previewButton.type = 'button'
+    previewButton.textContent = '预览 ' + clip.name
+    previewButton.addEventListener('click', () => {
+      player?.pause()
+      previewClip = clip
+      clipPreview.hidden = false
+      const path = '/api/source-preview?id=' + encodeURIComponent(source.id)
+      if (clipPreview.getAttribute('src') !== path) clipPreview.src = path
+      else if (clipPreview.readyState >= 1) playClip()
+    })
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.textContent = '移除 ' + clip.name
+    remove.addEventListener('click', () => void changeClips({ remove: clip.id }))
+    row.append(previewButton, remove)
+    return row
+  }))
+}
+
+async function loadClips(id) {
+  try {
+    const { items } = await request(clipEndpoint(id))
+    if (source?.id === id) displayClips(items)
+  } catch (error) {
+    if (source?.id === id) clipStatus.textContent = error.message
+  }
+}
+
+clipPanel.addEventListener('toggle', () => {
+  if (clipPanel.open && source) void loadClips(source.id)
+  else resetClipPreview()
+})
+
+async function changeClips(change) {
+  if (!source || clipControls.disabled) return
+  const { id } = source
+  clipControls.disabled = true
+  try {
+    const { items } = await request(clipEndpoint(id), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change),
+    })
+    if (source?.id !== id) return
+    displayClips(items)
+    if (change.remove && previewClip?.id === change.remove) resetClipPreview()
+    if (!change.remove) byId('clip-name').value = ''
+    clipStatus.textContent = '已保存 ' + items.length + ' 个片段。'
+  } catch (error) {
+    if (source?.id === id) clipStatus.textContent = error.message
+  } finally {
+    clipControls.disabled = false
+  }
+}
+
+byId('clip-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  void changeClips({
+    name: byId('clip-name').value,
+    start: byId('clip-start').valueAsNumber,
+    end: byId('clip-end').valueAsNumber,
+  })
+})
+
+clipExport.addEventListener('click', async () => {
+  if (!source || busy || clipControls.disabled || !clips.length) return
+  const { id } = source
+  const batch = clips
+  let completed = 0
+  clipControls.disabled = true
+  try {
+    for (const clip of batch) {
+      clipStatus.textContent = '正在导出 ' + (completed + 1) + '/' + batch.length + ' · ' + clip.name
+      await processMedia({ mode: 'trim', sourceId: id, clipId: clip.id })
+      completed++
+    }
+    clipStatus.textContent = '已导出 ' + completed + ' 个 MP4，可在「最近处理结果」逐个播放和保存。'
+  } catch (error) {
+    clipStatus.textContent = '已导出 ' + completed + ' 个片段。' + error.message
+  } finally {
+    clipControls.disabled = false
+  }
+})
 
 function fromForm(form, argumentsForRun) {
   byId(form).addEventListener('submit', (event) => {
@@ -237,7 +396,10 @@ function fromForm(form, argumentsForRun) {
   })
 }
 
-fromForm('convert-form', () => ({ mode: 'convert', format: formatSelect.value }))
+fromForm('convert-form', () => ({
+  mode: 'convert', format: formatSelect.value,
+  targetMB: !targetSize.disabled && targetSize.value ? targetSize.valueAsNumber : undefined,
+}))
 fromForm('trim-form', () => ({ mode: 'trim', start: start.valueAsNumber, end: end.valueAsNumber }))
 extract.addEventListener('click', () => {
   if (source) void processMedia({ sourceId: source.id, mode: 'audio' }).catch(() => {})
@@ -262,9 +424,9 @@ void import(/* @vite-ignore */ actionsModule).then(({ actions }) => {
   actions.handle('inspect_media', handle(async (args, call) => {
     const id = sourceId(args)
     const info = await request('/api/inspect?id=' + encodeURIComponent(id), { signal: call.signal })
-    displaySource(info, id === 'sample' ? '内置测试视频' : '当前视频')
-    const { duration, width, height, videoCodec } = info
-    return { id, duration, width, height, videoCodec }
+    displaySource(info, id === 'sample' ? '内置测试视频' : (source?.id === id ? sourceStatus.textContent : '当前视频'))
+    const { duration, width, height, videoCodec, audioCodec } = info
+    return { id, duration, width, height, videoCodec, audioCodec: audioCodec ?? '无音轨' }
   }))
   actions.handle('convert_video', handle((args, call) =>
     processMedia({ sourceId: sourceId(args), mode: 'convert', format: args?.format }, call)))

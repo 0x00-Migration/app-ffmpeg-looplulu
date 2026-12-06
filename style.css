@@ -44,3 +44,16 @@ table { border-collapse: collapse; text-align: left; width: 100%; margin-top: 8p
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
 #preview .source-row { margin: 10px 0; }
 #saved-results { margin-top: 10px; }
+#target-size { width: 100%; }
+#target-estimate { color: var(--secondary); font-size: .85rem; margin: 5px 0 0; }
+#target-estimate:empty { display: none; }
+#target-result { padding: 8px 12px; border-left: 3px solid var(--accent); }
+#clip-controls { padding: 0; border: 0; min-width: 0; margin: 12px 0 0; }
+#clip-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+#clip-form input { width: 100%; }
+#clip-form > div:first-child { flex: 1 1 180px; }
+#clip-form > div:not(:first-child) { flex: 0 1 130px; }
+#clip-list { padding-left: 24px; }
+#clip-list li { margin-bottom: 8px; overflow-wrap: anywhere; }
+#clip-list button { margin-left: 6px; padding: 3px 8px; }
+#clip-status:empty, #clip-list:empty { display: none; }

@@ -43,6 +43,10 @@
           "videoCodec": {
             "type": "string",
             "description": "视频编码"
+          },
+          "audioCodec": {
+            "type": "string",
+            "description": "音频编码，或无音轨"
           }
         }
       }

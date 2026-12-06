@@ -39,6 +39,9 @@
             <option value="mp4">MP4</option>
             <option value="webm">WebM</option>
           </select>
+          <label for="target-size">目标体积（MB，可选）</label>
+          <input id="target-size" type="number" min="0.01" max="150" step="0.01" placeholder="例如 0.20">
+          <p id="target-estimate" role="status"></p>
           <button type="submit">转换视频格式</button>
         </form>
         <form id="trim-form">
@@ -53,6 +56,21 @@
           <button type="button" id="extract">提取 MP3</button>
         </div>
       </div>
+      <details id="clip-panel">
+        <summary>剪切片段清单</summary>
+        <fieldset id="clip-controls">
+          <form id="clip-form">
+            <div><label for="clip-name">片段名称</label><input id="clip-name" maxlength="60" required></div>
+            <div><label for="clip-start">片段起点（秒）</label><input id="clip-start" type="number" min="0" step="0.01" value="0" required></div>
+            <div><label for="clip-end">片段终点（秒）</label><input id="clip-end" type="number" min="0" step="0.01" value="2" required></div>
+            <button type="submit">加入清单</button>
+          </form>
+          <ol id="clip-list"></ol>
+          <button type="button" id="clip-export" disabled>批量导出 MP4</button>
+        </fieldset>
+        <p id="clip-status" role="status"></p>
+        <video id="clip-preview" aria-label="片段预览播放器" playsinline preload="none" controls hidden></video>
+      </details>
     </section>
     <section id="result-panel" aria-labelledby="result-heading" hidden>
       <h2 id="result-heading">处理结果</h2>
@@ -69,6 +87,7 @@
         </div>
         <video id="video" playsinline preload="metadata" aria-label="处理结果视频" hidden></video>
         <audio id="audio" preload="metadata" hidden></audio>
+        <p id="target-result" hidden></p>
         <details id="comparison" hidden>
           <summary>查看转码前后对比</summary>
           <table>

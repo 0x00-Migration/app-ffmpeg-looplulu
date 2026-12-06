@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { estimateTarget } from './target.js'
 
 const assets = ['../web/', '../../web/', '../public/']
   .map((path) => new URL(path, import.meta.url))
@@ -39,13 +40,41 @@ export function remember(key, value) {
 
 export function workspace() {
   const state = { source: null, format: 'mov', results: [] }
-  for (const { key, value } of getWorkspaceDb().query('SELECT key, value FROM workspace ORDER BY rowid DESC').all()) {
+  for (const { key, value } of getWorkspaceDb().query("SELECT key, value FROM workspace WHERE key NOT LIKE 'clips:%' ORDER BY rowid DESC").all()) {
     const decoded = JSON.parse(value)
     if (key === 'source') state.source = decoded
     else if (key === 'format') state.format = decoded
     else state.results.push(decoded)
   }
   return state
+}
+
+export function savedClips(id) {
+  const row = getWorkspaceDb().query('SELECT value FROM workspace WHERE key = ?').get('clips:' + id)
+  return row ? JSON.parse(row.value) : []
+}
+
+function validateTrim({ start, end }, duration) {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end || end > duration) {
+    throw new Error('请填写视频时长范围内的有效起止时间。')
+  }
+}
+
+export async function updateClips(sourceId, input) {
+  const source = await probe(sourcePath(sourceId))
+  const current = savedClips(sourceId)
+  let next
+  if (input.remove) {
+    next = current.filter(({ id }) => id !== input.remove)
+  } else {
+    const name = typeof input.name === 'string' ? input.name.trim() : ''
+    if (!name || name.length > 60) throw new Error('请输入 60 字以内的片段名称。')
+    if (current.length >= 20) throw new Error('一个视频最多保存 20 个片段。')
+    validateTrim(input, source.duration)
+    next = [...current, { id: crypto.randomUUID(), name, start: input.start, end: input.end }]
+  }
+  remember('clips:' + sourceId, next)
+  return next
 }
 
 export function sourcePath(id) {
@@ -109,12 +138,13 @@ export function findJob(id) {
   return latestJob?.id === id ? latestJob : null
 }
 
-const h264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+const h264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p',
   '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:a', 'aac', '-movflags', '+faststart']
+const defaultH264 = [...h264, '-crf', '23']
 const videoArgs = {
   webm: ['-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '6', '-crf', '35', '-b:v', '0', '-c:a', 'libopus'],
-  mp4: h264,
-  mov: h264,
+  mp4: defaultH264,
+  mov: defaultH264,
 }
 
 async function encode(job, request, input) {
@@ -123,9 +153,15 @@ async function encode(job, request, input) {
   const trim = request.mode === 'trim'
   const audio = request.mode === 'audio'
   const duration = trim ? request.end - request.start : input.duration
+  const target = job.target
+  const targetCodec = target ? [
+    '-b:v', target.videoKbps + 'k', '-maxrate', target.videoKbps + 'k',
+    '-bufsize', target.videoKbps + 'k', ...(target.audioKbps ? ['-b:a', target.audioKbps + 'k'] : []),
+  ] : []
   const codec = audio
     ? ['-map', '0:a:0', '-vn', '-c:a', 'libmp3lame', '-q:a', '2']
-    : ['-map', '0:' + input.videoIndex, '-map', '0:a:0?', ...videoArgs[job.ext]]
+    : ['-map', '0:' + input.videoIndex, '-map', '0:a:0?',
+      ...(target ? h264 : videoArgs[job.ext]), ...targetCodec]
   try {
     await mkdir(outputs, { recursive: true })
     const child = Bun.spawn([
@@ -165,15 +201,24 @@ export async function startJob(request) {
   const ext = request.mode === 'audio' ? 'mp3' : request.mode === 'trim' ? 'mp4' : request.format
   if (request.mode === 'convert' && !Object.hasOwn(videoArgs, ext)) throw new Error('请选择 MOV、MP4 或 WebM。')
   const input = await probe(sourcePath(request.sourceId))
+  let target
+  if (request.targetMB !== undefined) {
+    if (request.mode !== 'convert' || ext === 'webm') throw new Error('目标体积适用于 MOV 或 MP4 转码。')
+    target = estimateTarget(request.targetMB, input.duration, Boolean(input.audioCodec))
+  }
   if (request.mode === 'audio' && !input.audioCodec) throw new Error('这段视频没有音轨。')
+  let clipName
   if (request.mode === 'trim') {
-    const { start, end } = request
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end || end > input.duration) {
-      throw new Error('请填写视频时长范围内的有效起止时间。')
+    if (request.clipId !== undefined) {
+      const clip = savedClips(request.sourceId).find(({ id }) => id === request.clipId)
+      if (!clip) throw new Error('这个片段已不存在。')
+      request = { ...request, start: clip.start, end: clip.end }
+      clipName = clip.name
     }
+    validateTrim(request, input.duration)
   }
   if (latestJob?.state === 'running') throw new Error('请等待当前任务完成。')
-  const job = { id: crypto.randomUUID(), ext, state: 'running', percent: 0 }
+  const job = { id: crypto.randomUUID(), ext, state: 'running', percent: 0, target, clipName }
   latestJob = job
   void encode(job, request, input)
   return job

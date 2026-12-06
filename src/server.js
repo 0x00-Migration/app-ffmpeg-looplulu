@@ -1,14 +1,13 @@
-import { findJob, maxBytes, outputFile, outputTypes, probe, remember, saveSource, sourcePath, startJob, uuidPattern, workspace } from './media.js'
+import { findJob, maxBytes, outputFile, outputTypes, probe, remember, savedClips, saveSource, sourcePath, startJob, updateClips, uuidPattern, workspace } from './media.js'
 
-async function serveOutput(request, id, ext, save) {
-  const file = outputFile(id, ext)
+async function serveMedia(request, file, contentType, filename) {
   if (!(await file.exists())) return new Response(null, { status: 404 })
   const headers = new Headers({
-    'Content-Type': outputTypes[ext],
+    'Content-Type': contentType,
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
   })
-  if (save) headers.set('Content-Disposition', 'attachment; filename="media.' + ext + '"')
+  if (filename) headers.set('Content-Disposition', 'attachment; filename="' + filename + '"')
   const range = request.headers.get('range')
   if (!range) {
     headers.set('Content-Length', String(file.size))
@@ -47,6 +46,22 @@ export default {
         return Response.json(result)
       }
       if (pathname === '/api/workspace' && isGet) return Response.json(workspace())
+      if (pathname === '/api/clips' || pathname === '/api/source-preview') {
+        const id = url.searchParams.get('id')
+        const path = sourcePath(id)
+        if (!path || !(await Bun.file(path).exists())) return Response.json({ error: '没有找到源视频。' }, { status: 404 })
+        if (pathname === '/api/clips') {
+          if (isGet) return Response.json({ items: savedClips(id) })
+          if (request.method === 'POST' && request.headers.get('content-type') === 'application/json') {
+            return Response.json({ items: await updateClips(id, await request.json()) })
+          }
+        } else if (isGet || request.method === 'HEAD') {
+          const selected = workspace().source
+          const container = selected?.id === id ? selected.container : undefined
+          const types = { MOV: 'video/quicktime', 'Matroska / WebM': 'video/webm', AVI: 'video/x-msvideo' }
+          return await serveMedia(request, Bun.file(path), types[container] ?? 'video/mp4')
+        }
+      }
       if (pathname === '/api/format' && request.method === 'POST') {
         if (request.headers.get('content-type') !== 'application/json') {
           return Response.json({ error: '需要 JSON 请求。' }, { status: 415 })
@@ -70,7 +85,8 @@ export default {
           if (job) return Response.json(job)
         }
         if ((isGet || request.method === 'HEAD') && endpoint === 'output' && Object.hasOwn(outputTypes, ext)) {
-          return await serveOutput(request, id, ext, url.searchParams.has('save'))
+          return await serveMedia(request, outputFile(id, ext), outputTypes[ext],
+            url.searchParams.has('save') ? 'media.' + ext : undefined)
         }
       }
       return Response.json({ error: '没有找到此任务或文件。' }, { status: 404 })
